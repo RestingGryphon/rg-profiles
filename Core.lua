@@ -22,7 +22,7 @@ local DEFAULT_CHAT_FRAME = DEFAULT_CHAT_FRAME
 local issecretvalue = issecretvalue
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.1.1"
+ns.VERSION = "0.1.2"
 ns.PRINT_PREFIX = "|cff6bd9ff[RG's Simple Profiles]|r "
 
 ns.DEFAULTS = {
@@ -157,24 +157,28 @@ function ns.ApplyEditModeLayout(targetName)
     if ns.SafeNumber(info.activeLayout) == desiredIdx then
         return true
     end
-    -- Prefer EditModeManagerFrame:SelectLayout(idx) so Blizzard updates all live frames immediately!
     local emm = _G.EditModeManagerFrame
-    if emm and emm.SelectLayout then
-        local okSel = pcall(emm.SelectLayout, emm, desiredIdx)
-        if okSel then
-            ns.Print("Switched Edit Mode layout to '" .. targetName .. "'.")
-            return true
+    local okSet, errSet = pcall(C_EditMode.SetActiveLayout, desiredIdx)
+    if emm then
+        if emm.SelectLayout then
+            local okSel, errSel = pcall(emm.SelectLayout, emm, desiredIdx)
+            if not okSel and errSel then
+                ns.Print("SelectLayout error: " .. tostring(errSel))
+            end
+        end
+        if emm.UpdateLayoutInfo then
+            local okFresh, freshInfo = pcall(C_EditMode.GetLayouts)
+            if okFresh and type(freshInfo) == "table" then
+                pcall(emm.UpdateLayoutInfo, emm, freshInfo, true)
+            end
         end
     end
-    local okSet = pcall(C_EditMode.SetActiveLayout, desiredIdx)
-    if okSet then
-        if emm and emm.UpdateLayoutInfo then
-            pcall(emm.UpdateLayoutInfo, emm, info)
-        end
-        ns.Print("Switched Edit Mode layout to '" .. targetName .. "'.")
-        return true
+    if not okSet and errSet then
+        ns.Print("SetActiveLayout error: " .. tostring(errSet))
+        return false
     end
-    return false
+    ns.Print(string_format("Switched Edit Mode layout to '%s' (idx=%d).", targetName, desiredIdx))
+    return true
 end
 
 function ns.SaveCurrentProfile()
@@ -331,6 +335,22 @@ SlashCmdList["RGPROFILES"] = function(msg)
     elseif cmd == "apply" then
         ns.ApplyDefaultProfile()
         ns.Print("Applied default profile.")
+    elseif cmd == "debug" then
+        if C_EditMode and C_EditMode.GetLayouts then
+            local ok, info = pcall(C_EditMode.GetLayouts)
+            if ok and type(info) == "table" then
+                ns.Print("activeLayout=" .. tostring(info.activeLayout) .. " saved=" .. tostring(ns.db.editModeLayoutName))
+                for i, l in ipairs(info.layouts or {}) do
+                    ns.Print(string_format("  custom[%d] (idx=%d): name=%s type=%s", i, i + 2, tostring(l.layoutName), tostring(l.layoutType)))
+                end
+            else
+                ns.Print("GetLayouts failed: " .. tostring(info))
+            end
+        else
+            ns.Print("C_EditMode.GetLayouts unavailable")
+        end
+        local emm = _G.EditModeManagerFrame
+        ns.Print("EditModeManagerFrame=" .. tostring(emm ~= nil) .. " SelectLayout=" .. tostring(emm and emm.SelectLayout ~= nil) .. " UpdateLayoutInfo=" .. tostring(emm and emm.UpdateLayoutInfo ~= nil))
     elseif cmd == "status" then
         ns.Print(string_format("Edit Mode: saved=%s active=%s | bars=%s,%s,%s,%s",
             tostring(ns.db.editModeLayoutName or "none"),
