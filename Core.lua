@@ -22,7 +22,7 @@ local DEFAULT_CHAT_FRAME = DEFAULT_CHAT_FRAME
 local issecretvalue = issecretvalue
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.1.2"
+ns.VERSION = "0.1.3"
 ns.PRINT_PREFIX = "|cff6bd9ff[RG's Simple Profiles]|r "
 
 ns.DEFAULTS = {
@@ -157,28 +157,11 @@ function ns.ApplyEditModeLayout(targetName)
     if ns.SafeNumber(info.activeLayout) == desiredIdx then
         return true
     end
-    local emm = _G.EditModeManagerFrame
-    local okSet, errSet = pcall(C_EditMode.SetActiveLayout, desiredIdx)
-    if emm then
-        if emm.SelectLayout then
-            local okSel, errSel = pcall(emm.SelectLayout, emm, desiredIdx)
-            if not okSel and errSel then
-                ns.Print("SelectLayout error: " .. tostring(errSel))
-            end
-        end
-        if emm.UpdateLayoutInfo then
-            local okFresh, freshInfo = pcall(C_EditMode.GetLayouts)
-            if okFresh and type(freshInfo) == "table" then
-                pcall(emm.UpdateLayoutInfo, emm, freshInfo, true)
-            end
-        end
-    end
-    if not okSet and errSet then
-        ns.Print("SetActiveLayout error: " .. tostring(errSet))
-        return false
-    end
-    ns.Print(string_format("Switched Edit Mode layout to '%s' (idx=%d).", targetName, desiredIdx))
-    return true
+    -- Note: WoW 12.x protects switching Edit Mode layouts (Blizzard UI only).
+    -- Print a clean one-line reminder instead of triggering a blocked-action popup.
+    local curName = ns.GetActiveEditModeLayoutName() or "Unknown"
+    ns.Print(string_format("Edit Mode is '%s' — switch to '%s' manually in Esc -> Edit Mode (Blizzard blocks addons from changing it).", curName, targetName))
+    return false
 end
 
 function ns.SaveCurrentProfile()
