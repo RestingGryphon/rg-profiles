@@ -22,7 +22,7 @@ local DEFAULT_CHAT_FRAME = DEFAULT_CHAT_FRAME
 local issecretvalue = issecretvalue
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.1.0"
+ns.VERSION = "0.1.1"
 ns.PRINT_PREFIX = "|cff6bd9ff[RG's Simple Profiles]|r "
 
 ns.DEFAULTS = {
@@ -157,8 +157,20 @@ function ns.ApplyEditModeLayout(targetName)
     if ns.SafeNumber(info.activeLayout) == desiredIdx then
         return true
     end
+    -- Prefer EditModeManagerFrame:SelectLayout(idx) so Blizzard updates all live frames immediately!
+    local emm = _G.EditModeManagerFrame
+    if emm and emm.SelectLayout then
+        local okSel = pcall(emm.SelectLayout, emm, desiredIdx)
+        if okSel then
+            ns.Print("Switched Edit Mode layout to '" .. targetName .. "'.")
+            return true
+        end
+    end
     local okSet = pcall(C_EditMode.SetActiveLayout, desiredIdx)
     if okSet then
+        if emm and emm.UpdateLayoutInfo then
+            pcall(emm.UpdateLayoutInfo, emm, info)
+        end
         ns.Print("Switched Edit Mode layout to '" .. targetName .. "'.")
         return true
     end
