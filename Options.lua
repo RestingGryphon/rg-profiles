@@ -41,14 +41,6 @@ local function AddCheckbox(cat, var, name, tip, def, getter, setter)
     if s then fn(cat, s, tip) end
 end
 
-local function AddDropdown(cat, var, name, tip, def, getOptions, getter, setter)
-    if not Settings or not Settings.RegisterProxySetting then return end
-    local fn = Settings.CreateDropdown or Settings.CreateDropDown
-    if not fn then return end
-    local s = Settings.RegisterProxySetting(cat, var, Settings.VarType.String, name, def, getter, setter)
-    if s then fn(cat, s, getOptions, tip) end
-end
-
 function Options.Open()
     if settingsCategory and Settings and Settings.OpenToCategory and settingsCategory.GetID then
         pcall(Settings.OpenToCategory, settingsCategory:GetID())
@@ -71,27 +63,6 @@ function Options.Init()
     AddCheckbox(cat, "RGP_AUTO_APPLY", "Auto-Apply on Login", "Automatically apply your default profile shortly after logging in on any character.", ns.DEFAULTS.autoApply,
         function() return ns.db.autoApply end,
         function(v) ns.db.autoApply = not not v end)
-
-    AddCheckbox(cat, "RGP_APPLY_EDITMODE", "Auto-Select Edit Mode Layout", "Switch every character to your default Blizzard Edit Mode layout on login.", ns.DEFAULTS.applyEditMode,
-        function() return ns.db.applyEditMode end,
-        function(v) ns.db.applyEditMode = not not v end)
-
-    AddDropdown(cat, "RGP_EDITMODE_NAME", "Default Edit Mode Layout", "Pick which Blizzard Edit Mode layout every character should use.", "Modern",
-        function()
-            local c = Settings.CreateControlTextContainer()
-            local layouts = ns.GetAvailableEditModeLayouts()
-            for _, nm in ipairs(layouts) do
-                c:Add(nm, nm)
-            end
-            return c:GetData()
-        end,
-        function() return ns.db.editModeLayoutName or ns.GetActiveEditModeLayoutName() or "Modern" end,
-        function(v)
-            ns.db.editModeLayoutName = v
-            if ns.db.applyEditMode then
-                ns.ApplyEditModeLayout(v)
-            end
-        end)
 
     AddCheckbox(cat, "RGP_APPLY_BARS", "Auto-Enable Action Bars", "Automatically turn on your saved action bars (Bars 2-5) on every character.", ns.DEFAULTS.applyActionBars,
         function() return ns.db.applyActionBars end,

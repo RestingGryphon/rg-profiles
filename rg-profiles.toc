@@ -1,8 +1,8 @@
 ## Interface: 120100, 120105, 120107, 16001, 11508, 11509
 ## Title: RG's Simple Profiles
-## Notes: Automatically applies your saved Blizzard Edit Mode layout, action bar toggles, key CVars, and RG's Simple Suite window positions across all characters.
+## Notes: Automatically applies your saved action bar toggles, key CVars, and RG's Simple Suite window positions across all characters.
 ## Author: Resting Gryphon
-## Version: 0.1.3
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\INV_Misc_Gear_08
 ## X-License: MIT
 ## SavedVariables: RGProfilesDB

@@ -11,7 +11,6 @@ local string_match = string.match
 
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
-local C_EditMode = C_EditMode
 local C_CVar = C_CVar
 local C_Timer = C_Timer
 local GetCVar = GetCVar
@@ -22,17 +21,15 @@ local DEFAULT_CHAT_FRAME = DEFAULT_CHAT_FRAME
 local issecretvalue = issecretvalue
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.1.3"
+ns.VERSION = "0.2.0"
 ns.PRINT_PREFIX = "|cff6bd9ff[RG's Simple Profiles]|r "
 
 ns.DEFAULTS = {
     enabled = true,
     autoApply = true,
-    applyEditMode = true,
     applyActionBars = true,
     applyCVars = true,
     applySuitePositions = true,
-    editModeLayoutName = nil,
     actionBars = { true, true, true, true }, -- Bar 2, 3, 4, 5
     cvars = {},
     suitePositions = {},
@@ -88,89 +85,8 @@ local function SafeSetCVar(name, val)
     return ok and true or false
 end
 
--- Get current active Blizzard Edit Mode layout name (12.x / Dragonflight+).
-function ns.GetActiveEditModeLayoutName()
-    if not C_EditMode or not C_EditMode.GetLayouts then
-        return nil
-    end
-    local ok, info = pcall(C_EditMode.GetLayouts)
-    if not ok or type(info) ~= "table" then return nil end
-    local activeIdx = ns.SafeNumber(info.activeLayout)
-    if not activeIdx then return nil end
-    -- Preset layouts are 1..2 (Modern=1, Classic=2); custom layouts follow at index 3+.
-    if activeIdx == 1 then return "Modern" end
-    if activeIdx == 2 then return "Classic" end
-    local customIdx = activeIdx - 2
-    if type(info.layouts) == "table" and info.layouts[customIdx] then
-        return ns.SafeString(info.layouts[customIdx].layoutName)
-    end
-    return nil
-end
-
-function ns.GetAvailableEditModeLayouts()
-    local out = { "Modern", "Classic" }
-    if C_EditMode and C_EditMode.GetLayouts then
-        local ok, info = pcall(C_EditMode.GetLayouts)
-        if ok and type(info) == "table" and type(info.layouts) == "table" then
-            for i = 1, #info.layouts do
-                local l = info.layouts[i]
-                local nm = l and ns.SafeString(l.layoutName)
-                if nm and nm ~= "" then
-                    out[#out + 1] = nm
-                end
-            end
-        end
-    end
-    return out
-end
-
-function ns.ApplyEditModeLayout(targetName)
-    if not targetName or targetName == "" then return false end
-    if InCombatLockdown and InCombatLockdown() then
-        pendingApply = true
-        return false
-    end
-    if not C_EditMode or not C_EditMode.GetLayouts or not C_EditMode.SetActiveLayout then
-        return false
-    end
-    local ok, info = pcall(C_EditMode.GetLayouts)
-    if not ok or type(info) ~= "table" then return false end
-
-    local desiredIdx = nil
-    if targetName == "Modern" then
-        desiredIdx = 1
-    elseif targetName == "Classic" then
-        desiredIdx = 2
-    elseif type(info.layouts) == "table" then
-        for i = 1, #info.layouts do
-            local l = info.layouts[i]
-            if l and ns.SafeString(l.layoutName) == targetName then
-                desiredIdx = i + 2
-                break
-            end
-        end
-    end
-
-    if not desiredIdx then
-        return false
-    end
-    if ns.SafeNumber(info.activeLayout) == desiredIdx then
-        return true
-    end
-    -- Note: WoW 12.x protects switching Edit Mode layouts (Blizzard UI only).
-    -- Print a clean one-line reminder instead of triggering a blocked-action popup.
-    local curName = ns.GetActiveEditModeLayoutName() or "Unknown"
-    ns.Print(string_format("Edit Mode is '%s' — switch to '%s' manually in Esc -> Edit Mode (Blizzard blocks addons from changing it).", curName, targetName))
-    return false
-end
-
 function ns.SaveCurrentProfile()
     if not ns.db then ns.InitDB() end
-    -- 1. Edit Mode layout
-    local layout = ns.GetActiveEditModeLayoutName()
-    if layout then
-        ns.db.editModeLayoutName = layout
-    end
     -- 2. Action Bar toggles (Bars 2-5)
     if GetActionBarToggles then
         local ok, b1, b2, b3, b4 = pcall(GetActionBarToggles)
@@ -214,7 +130,7 @@ function ns.SaveCurrentProfile()
         }
     end
     ns.db.suitePositions = pos
-    ns.Print("Saved current character profile (Edit Mode: " .. tostring(layout or "none") .. ", action bars, CVars, and window positions).")
+    ns.Print("Saved current character profile (action bars, CVars, and window positions).")
 end
 
 function ns.ApplyDefaultProfile()
@@ -222,11 +138,6 @@ function ns.ApplyDefaultProfile()
     if InCombatLockdown and InCombatLockdown() then
         pendingApply = true
         return
-    end
-
-    -- 1. Edit Mode layout
-    if ns.db.applyEditMode and ns.db.editModeLayoutName then
-        ns.ApplyEditModeLayout(ns.db.editModeLayoutName)
     end
 
     -- 2. Action Bar toggles (Bars 2-5)
@@ -318,26 +229,8 @@ SlashCmdList["RGPROFILES"] = function(msg)
     elseif cmd == "apply" then
         ns.ApplyDefaultProfile()
         ns.Print("Applied default profile.")
-    elseif cmd == "debug" then
-        if C_EditMode and C_EditMode.GetLayouts then
-            local ok, info = pcall(C_EditMode.GetLayouts)
-            if ok and type(info) == "table" then
-                ns.Print("activeLayout=" .. tostring(info.activeLayout) .. " saved=" .. tostring(ns.db.editModeLayoutName))
-                for i, l in ipairs(info.layouts or {}) do
-                    ns.Print(string_format("  custom[%d] (idx=%d): name=%s type=%s", i, i + 2, tostring(l.layoutName), tostring(l.layoutType)))
-                end
-            else
-                ns.Print("GetLayouts failed: " .. tostring(info))
-            end
-        else
-            ns.Print("C_EditMode.GetLayouts unavailable")
-        end
-        local emm = _G.EditModeManagerFrame
-        ns.Print("EditModeManagerFrame=" .. tostring(emm ~= nil) .. " SelectLayout=" .. tostring(emm and emm.SelectLayout ~= nil) .. " UpdateLayoutInfo=" .. tostring(emm and emm.UpdateLayoutInfo ~= nil))
     elseif cmd == "status" then
-        ns.Print(string_format("Edit Mode: saved=%s active=%s | bars=%s,%s,%s,%s",
-            tostring(ns.db.editModeLayoutName or "none"),
-            tostring(ns.GetActiveEditModeLayoutName() or "none"),
+        ns.Print(string_format("Action bars (2-5): %s, %s, %s, %s",
             tostring(ns.db.actionBars[1]), tostring(ns.db.actionBars[2]),
             tostring(ns.db.actionBars[3]), tostring(ns.db.actionBars[4])))
     else
