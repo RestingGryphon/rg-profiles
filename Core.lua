@@ -21,7 +21,7 @@ local DEFAULT_CHAT_FRAME = DEFAULT_CHAT_FRAME
 local issecretvalue = issecretvalue
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.2.0"
+ns.VERSION = "0.2.1"
 ns.PRINT_PREFIX = "|cff6bd9ff[RG's Simple Profiles]|r "
 
 ns.DEFAULTS = {
@@ -129,6 +129,15 @@ function ns.SaveCurrentProfile()
             y = _G.RGFishingDB.hudY,
         }
     end
+    if type(_G.RGUnitFramesDB) == "table" and type(_G.RGUnitFramesDB.positions) == "table" then
+        local ufp = {}
+        for unit, p in pairs(_G.RGUnitFramesDB.positions) do
+            if type(p) == "table" and p.point and p.relPoint and p.x and p.y then
+                ufp[unit] = { point = p.point, relPoint = p.relPoint, x = p.x, y = p.y }
+            end
+        end
+        pos.unitFrames = ufp
+    end
     ns.db.suitePositions = pos
     ns.Print("Saved current character profile (action bars, CVars, and window positions).")
 end
@@ -181,6 +190,26 @@ function ns.ApplyDefaultProfile()
                 if f and f.ClearAllPoints and f.SetPoint then
                     f:ClearAllPoints()
                     f:SetPoint(wa.point, UIParent, wa.relPoint, wa.x, wa.y)
+                end
+            end
+        end
+        if type(pos.unitFrames) == "table" and type(_G.RGUnitFramesDB) == "table" then
+            if type(_G.RGUnitFramesDB.positions) ~= "table" then
+                _G.RGUnitFramesDB.positions = {}
+            end
+            local frameMap = {
+                player = _G.RGUnitFramesPlayer,
+                target = _G.RGUnitFramesTarget,
+                pet = _G.RGUnitFramesPet,
+            }
+            for unit, p in pairs(pos.unitFrames) do
+                if type(p) == "table" and p.point and p.relPoint and p.x and p.y then
+                    _G.RGUnitFramesDB.positions[unit] = { point = p.point, relPoint = p.relPoint, x = p.x, y = p.y }
+                    local f = frameMap[unit]
+                    if f and f.ClearAllPoints and f.SetPoint then
+                        f:ClearAllPoints()
+                        f:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
+                    end
                 end
             end
         end
